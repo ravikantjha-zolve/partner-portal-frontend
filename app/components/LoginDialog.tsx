@@ -1,13 +1,43 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+
+// Dev-only dummy OTP
+const DUMMY_OTP = "1234";
 
 type LoginDialogProps = {
   open: boolean;
   onClose: () => void;
+  onSignup: () => void;
 };
 
-export default function LoginDialog({ open, onClose }: LoginDialogProps) {
+export default function LoginDialog({
+  open,
+  onClose,
+  onSignup,
+}: LoginDialogProps) {
+  const router = useRouter();
+  const [phone, setPhone] = useState("");
+  const [phoneError, setPhoneError] = useState(false);
+  const [otpSent, setOtpSent] = useState(false);
+  const [otp, setOtp] = useState("");
+  const [otpError, setOtpError] = useState(false);
+  const [verified, setVerified] = useState(false);
+  const [notVerified, setNotVerified] = useState(false);
+
+  // Reset everything whenever the dialog closes
+  useEffect(() => {
+    if (open) return;
+    setPhone("");
+    setPhoneError(false);
+    setOtpSent(false);
+    setOtp("");
+    setOtpError(false);
+    setVerified(false);
+    setNotVerified(false);
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -18,6 +48,25 @@ export default function LoginDialog({ open, onClose }: LoginDialogProps) {
   }, [open, onClose]);
 
   if (!open) return null;
+
+  const sendOtp = () => {
+    if (!phone.trim()) {
+      setPhoneError(true);
+      return;
+    }
+    setPhoneError(false);
+    setOtpSent(true);
+  };
+
+  const verifyOtp = () => {
+    if (otp === DUMMY_OTP) {
+      setOtpError(false);
+      setVerified(true);
+      setNotVerified(false);
+    } else {
+      setOtpError(true);
+    }
+  };
 
   return (
     <div
@@ -49,8 +98,15 @@ export default function LoginDialog({ open, onClose }: LoginDialogProps) {
 
         <form
           className="mt-6"
+          noValidate
           onSubmit={(e) => {
             e.preventDefault();
+            if (!verified) {
+              setNotVerified(true);
+              return;
+            }
+            onClose();
+            router.push("/portal/profile");
           }}
         >
           <label htmlFor="phone" className="block text-sm font-semibold">
@@ -62,19 +118,73 @@ export default function LoginDialog({ open, onClose }: LoginDialogProps) {
               type="tel"
               inputMode="numeric"
               maxLength={10}
+              value={phone}
+              onChange={(e) => {
+                setPhone(e.target.value);
+                setPhoneError(false);
+              }}
+              readOnly={verified}
               placeholder="10-digit mobile number"
               className="min-w-0 flex-1 rounded-xl border border-slate-200 px-4 py-3 outline-none placeholder:text-slate-400 focus:border-[#FF6B35]"
             />
             <button
               type="button"
-              className="rounded-xl border border-slate-200 px-5 py-3 font-semibold hover:bg-slate-50"
+              onClick={sendOtp}
+              disabled={verified}
+              className="rounded-xl border border-slate-200 px-5 py-3 font-semibold hover:bg-slate-50 disabled:opacity-50"
             >
-              Send OTP
+              {otpSent ? "Resend OTP" : "Send OTP"}
             </button>
           </div>
+          {phoneError && (
+            <p className="mt-1 text-sm text-red-500">This field is required</p>
+          )}
           <p className="mt-3 text-sm text-slate-400">
             We&apos;ll send a one-time code to your number.
           </p>
+
+          {otpSent && (
+            <div className="mt-4">
+              <label htmlFor="otp" className="block text-sm font-semibold">
+                Enter OTP
+              </label>
+              <div className="mt-2 flex gap-3">
+                <input
+                  id="otp"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value)}
+                  disabled={verified}
+                  placeholder="Enter OTP"
+                  className="min-w-0 flex-1 rounded-xl border border-slate-200 px-4 py-3 outline-none placeholder:text-slate-400 focus:border-[#FF6B35]"
+                />
+                <button
+                  type="button"
+                  onClick={verifyOtp}
+                  disabled={verified}
+                  className="rounded-xl border border-slate-200 px-5 py-3 font-semibold hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Verify
+                </button>
+              </div>
+              {verified && (
+                <p className="mt-2 text-sm font-semibold text-green-600">
+                  ✓ Verified
+                </p>
+              )}
+              {otpError && !verified && (
+                <p className="mt-2 text-sm text-red-500">Incorrect OTP</p>
+              )}
+            </div>
+          )}
+
+          {notVerified && !verified && (
+            <p className="mt-4 text-sm text-red-500">
+              Please verify your phone number with the OTP
+            </p>
+          )}
 
           <button
             type="submit"
@@ -86,7 +196,11 @@ export default function LoginDialog({ open, onClose }: LoginDialogProps) {
 
         <p className="mt-5 text-center text-slate-500">
           New to Zolve?{" "}
-          <button type="button" className="font-semibold text-[#FF6B35]">
+          <button
+            type="button"
+            onClick={onSignup}
+            className="font-semibold text-[#FF6B35]"
+          >
             Sign up
           </button>
         </p>
