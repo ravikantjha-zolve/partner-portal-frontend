@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { usePartnerSession } from "./PartnerSession";
 
 // Dev-only dummy OTP
 const DUMMY_OTP = "1234";
@@ -18,6 +19,7 @@ export default function LoginDialog({
   onSignup,
 }: LoginDialogProps) {
   const router = useRouter();
+  const { setPhone: setSessionPhone } = usePartnerSession();
   const [phone, setPhone] = useState("");
   const [phoneError, setPhoneError] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
@@ -105,6 +107,7 @@ export default function LoginDialog({
               setNotVerified(true);
               return;
             }
+            setSessionPhone(phone.trim());
             onClose();
             router.push("/portal/profile");
           }}

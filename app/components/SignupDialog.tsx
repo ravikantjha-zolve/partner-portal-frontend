@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { API_URL } from "../config";
 
 const REQUIRED_FIELDS = [
   "fullName",
@@ -15,9 +16,6 @@ function FieldError({ show }: { show?: boolean }) {
   if (!show) return null;
   return <p className="mt-1 text-sm text-red-500">This field is required</p>;
 }
-
-// TODO: move to a shared api config once the portal has one
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
 // Dev-only dummy OTP
 const DUMMY_OTP = "1234";

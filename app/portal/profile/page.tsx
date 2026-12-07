@@ -1,13 +1,17 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { usePartnerSession } from "../../components/PartnerSession";
+import { API_URL } from "../../config";
+import {
+  ACCOUNT_TYPE_OPTIONS,
+  COUNTRY_OPTIONS,
+  PARTNER_TYPE_OPTIONS,
+  type Option,
+} from "./options";
 
 const TABS = ["1. Business details", "2. Business potential", "3. Documents"];
 
-// TODO: these lists come from the backend (same values as the BDE partner form). Plug in the APIs.
-const COUNTRY_OPTIONS: string[] = [];
-const PARTNER_TYPE_OPTIONS: string[] = [];
-const ACCOUNT_TYPE_OPTIONS: string[] = [];
 
 type AddressForm = {
   line1: string;
@@ -75,6 +79,84 @@ const initialForm: ProfileForm = {
   branch: emptyAddress,
 };
 
+// The partner as returned by GET /api/partner-portal/me (only what the form uses).
+type ApiAddress = {
+  is_registered: boolean;
+  is_branch: boolean;
+  line1: string;
+  line2: string | null;
+  city: string;
+  state: string;
+  pincode: string;
+  country: string;
+};
+type ApiPartner = {
+  legal_business_name: string | null;
+  country: string | null;
+  partner_types: string[];
+  pan_number: string | null;
+  cin: string | null;
+  gst_number: string | null;
+  contacts: {
+    contact_type: "OWNER" | "CONTACT";
+    name: string;
+    email: string;
+    phone: string;
+  }[];
+  addresses: ApiAddress[];
+  bank_detail: {
+    account_owner_name: string;
+    bank_name: string;
+    account_number: string;
+    ifsc_code: string;
+    account_type: string;
+  } | null;
+};
+
+const toAddress = (a?: ApiAddress): AddressForm =>
+  a
+    ? {
+        line1: a.line1,
+        line2: a.line2 ?? "",
+        city: a.city,
+        state: a.state,
+        pincode: a.pincode,
+        country: a.country || "India",
+      }
+    : emptyAddress;
+
+// Fills the form with what is saved. Anything not saved stays empty.
+function toForm(p: ApiPartner): ProfileForm {
+  const owner = p.contacts.find((c) => c.contact_type === "OWNER");
+  const contact = p.contacts.find((c) => c.contact_type === "CONTACT");
+  const registered = p.addresses.find((a) => a.is_registered);
+  const branch = p.addresses.find((a) => a.is_branch && !a.is_registered);
+  return {
+    ...initialForm,
+    legalBusinessName: p.legal_business_name ?? "",
+    partnerCountry: p.country ?? "",
+    partnerType: p.partner_types[0] ?? "",
+    panNumber: p.pan_number ?? "",
+    cin: p.cin ?? "",
+    gstNumber: p.gst_number ?? "",
+    accountOwnerName: p.bank_detail?.account_owner_name ?? "",
+    bankName: p.bank_detail?.bank_name ?? "",
+    accountNumber: p.bank_detail?.account_number ?? "",
+    ifscCode: p.bank_detail?.ifsc_code ?? "",
+    accountType: p.bank_detail?.account_type ?? "",
+    ownerName: owner?.name ?? "",
+    ownerEmail: owner?.email ?? "",
+    ownerPhone: owner?.phone ?? "",
+    contactSameAsOwner: !contact,
+    contactName: contact?.name ?? "",
+    contactEmail: contact?.email ?? "",
+    contactPhone: contact?.phone ?? "",
+    registered: toAddress(registered),
+    branchSameAsRegistered: !branch,
+    branch: toAddress(branch),
+  };
+}
+
 const inputClass =
   "mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none placeholder:text-slate-400 focus:border-[#FF6B35] disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400";
 
@@ -141,7 +223,7 @@ function SelectField({
   label: string;
   placeholder: string;
   value: string;
-  options: string[];
+  options: Option[];
   onChange?: (value: string) => void;
   required?: boolean;
   disabled?: boolean;
@@ -156,8 +238,8 @@ function SelectField({
       >
         <option value="">{placeholder}</option>
         {options.map((o) => (
-          <option key={o} value={o}>
-            {o}
+          <option key={o.value} value={o.value}>
+            {o.label}
           </option>
         ))}
       </select>
@@ -222,6 +304,29 @@ function AddressFields({
 export default function ProfilePage() {
   const [tab, setTab] = useState(0);
   const [form, setForm] = useState<ProfileForm>(initialForm);
+  const [loadError, setLoadError] = useState("");
+  const { phone } = usePartnerSession();
+
+  // Load what the partner entered at sign-up, using the phone they logged in with.
+  useEffect(() => {
+    if (!phone) return;
+    let cancelled = false;
+    fetch(`${API_URL}/api/partner-portal/me?phone=${encodeURIComponent(phone)}`)
+      .then(async (res) => {
+        const body = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(body?.message ?? "Could not load your details");
+        if (!cancelled) {
+          setForm(toForm(body.data));
+          setLoadError("");
+        }
+      })
+      .catch((err: Error) => {
+        if (!cancelled) setLoadError(err.message);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [phone]);
 
   const set =
     <K extends keyof ProfileForm>(key: K) =>
@@ -246,6 +351,10 @@ export default function ProfilePage() {
           </button>
         ))}
       </div>
+
+      {loadError && (
+        <p className="mt-4 text-center text-sm text-red-500">{loadError}</p>
+      )}
 
       <div className="mt-6 rounded-2xl bg-white p-6 shadow-sm">
         {tab === 0 ? (

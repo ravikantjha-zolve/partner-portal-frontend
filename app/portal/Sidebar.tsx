@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { usePartnerSession } from "../components/PartnerSession";
 import type { ReactNode } from "react";
 
 const iconProps = {
@@ -63,6 +64,8 @@ const NAV_ITEMS: { label: string; href: string; icon: ReactNode }[] = [
 
 export default function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const { setPhone } = usePartnerSession();
 
   return (
     <aside className="flex h-screen w-[270px] shrink-0 flex-col border-r border-slate-200 bg-white px-4 py-8">
@@ -93,6 +96,21 @@ export default function Sidebar() {
           );
         })}
       </nav>
+
+      <button
+        type="button"
+        onClick={() => {
+          setPhone("");
+          router.push("/");
+        }}
+        className="mt-auto flex items-center gap-3 rounded-xl px-4 py-3 text-[15px] font-semibold text-slate-600 transition-colors hover:bg-slate-100"
+      >
+        <svg {...iconProps}>
+          <path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4" />
+          <path d="M16 8l4 4-4 4M20 12H9" />
+        </svg>
+        Log out
+      </button>
     </aside>
   );
 }
