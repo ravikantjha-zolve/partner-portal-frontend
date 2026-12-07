@@ -16,6 +16,9 @@ function FieldError({ show }: { show?: boolean }) {
   return <p className="mt-1 text-sm text-red-500">This field is required</p>;
 }
 
+// TODO: move to a shared api config once the portal has one
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
+
 // Dev-only dummy OTP
 const DUMMY_OTP = "1234";
 
@@ -62,7 +65,10 @@ export default function SignupDialog({ open, onClose }: SignupDialogProps) {
   const [errors, setErrors] = useState<Record<string, boolean>>({});
   const [notVerified, setNotVerified] = useState(false);
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     const missing: Record<string, boolean> = {};
@@ -71,7 +77,39 @@ export default function SignupDialog({ open, onClose }: SignupDialogProps) {
     }
     setErrors(missing);
     setNotVerified(!verified);
-    if (Object.keys(missing).length === 0 && verified) setDone(true);
+    if (Object.keys(missing).length > 0 || !verified) return;
+
+    const value = (name: string) => String(data.get(name) ?? "").trim();
+    setSubmitting(true);
+    setSubmitError("");
+    try {
+      const res = await fetch(`${API_URL}/api/partner-portal/signup`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phone,
+          full_name: value("fullName"),
+          designation: value("designation"),
+          email: value("email"),
+          company_name: value("companyName"),
+          company_website: value("companyWebsite"),
+          referral_code: value("referralCode") || undefined,
+          source: value("source") || undefined,
+        }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        const message = Array.isArray(body?.message)
+          ? body.message.join(", ")
+          : body?.message;
+        throw new Error(message || "Something went wrong. Please try again.");
+      }
+      setDone(true);
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : "Something went wrong.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   // Clear a field's error as soon as the user types in it
@@ -331,6 +369,7 @@ export default function SignupDialog({ open, onClose }: SignupDialogProps) {
               </label>
               <input
                 id="su-referral"
+                name="referralCode"
                 type="text"
                 placeholder="e.g. BDE001"
                 className={inputClass}
@@ -342,6 +381,7 @@ export default function SignupDialog({ open, onClose }: SignupDialogProps) {
               </label>
               <select
                 id="su-source"
+                name="source"
                 defaultValue=""
                 className={`${inputClass} bg-white`}
               >
@@ -355,11 +395,15 @@ export default function SignupDialog({ open, onClose }: SignupDialogProps) {
             </div>
           </div>
 
+          {submitError && (
+            <p className="mt-6 text-sm text-red-500">{submitError}</p>
+          )}
           <button
             type="submit"
-            className="mt-8 w-full rounded-xl bg-[#FF6B35] py-3.5 font-semibold text-white hover:opacity-90"
+            disabled={submitting}
+            className="mt-8 w-full rounded-xl bg-[#FF6B35] py-3.5 font-semibold text-white hover:opacity-90 disabled:opacity-50"
           >
-            Submit
+            {submitting ? "Submitting..." : "Submit"}
           </button>
         </form>
       </div>
