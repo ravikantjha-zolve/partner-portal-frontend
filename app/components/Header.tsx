@@ -4,31 +4,55 @@ import { useState } from "react";
 import LoginDialog from "./LoginDialog";
 import SignupDialog from "./SignupDialog";
 
+const NAV_LINKS = [
+  { href: "#benefits", label: "Why Zolve" },
+  { href: "#products", label: "Products" },
+  { href: "#partners", label: "Partners" },
+  { href: "#how", label: "Become a partner" },
+  { href: "#faq", label: "FAQs" },
+];
+
+// Styled by the `.zpp` scope in landingCss.ts; must render inside a `.zpp` wrapper.
 export default function Header() {
   const [loginOpen, setLoginOpen] = useState(false);
   const [signupOpen, setSignupOpen] = useState(false);
 
   return (
-    <header className="flex h-16 w-full items-center justify-between border-b border-black/10 px-6">
-      {/* Logo placeholder: Zolve logo goes here */}
-      <div className="h-8 w-32" aria-label="Logo placeholder" />
+    <>
+      <header>
+        <div className="wrap nav">
+          <a href="#" className="brand">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/partner-portal/zolve-logo.png" alt="Zolve" />
+            <span>Partner Portal</span>
+          </a>
 
-      <nav className="flex items-center gap-4">
-        <button
-          type="button"
-          onClick={() => setLoginOpen(true)}
-          className="text-sm font-medium hover:opacity-70"
-        >
-          Login
-        </button>
-        <button
-          type="button"
-          onClick={() => setSignupOpen(true)}
-          className="rounded-md bg-[#FF6B35] px-4 py-2 text-sm font-medium text-white hover:opacity-90"
-        >
-          Sign up
-        </button>
-      </nav>
+          <nav className="links">
+            {NAV_LINKS.map((link) => (
+              <a key={link.href} href={link.href}>
+                {link.label}
+              </a>
+            ))}
+          </nav>
+
+          <div className="actions">
+            <button
+              type="button"
+              onClick={() => setLoginOpen(true)}
+              className="btn btn-ghost"
+            >
+              Login
+            </button>
+            <button
+              type="button"
+              onClick={() => setSignupOpen(true)}
+              className="btn btn-primary"
+            >
+              Sign up
+            </button>
+          </div>
+        </div>
+      </header>
 
       <LoginDialog
         open={loginOpen}
@@ -39,6 +63,6 @@ export default function Header() {
         }}
       />
       <SignupDialog open={signupOpen} onClose={() => setSignupOpen(false)} />
-    </header>
+    </>
   );
 }
