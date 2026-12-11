@@ -199,12 +199,14 @@ function TextField({
   required?: boolean;
   optional?: boolean;
   type?: string;
+  disabled?: boolean;
 }) {
-  const { required, optional, type } = rest;
+  const { required, optional, type, disabled } = rest;
   return (
     <Field label={label} required={required} optional={optional}>
       <input
         type={type ?? "text"}
+        disabled={disabled}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className={inputClass}
@@ -307,6 +309,7 @@ export default function ProfilePage() {
   const [tab, setTab] = useState(0);
   const [form, setForm] = useState<ProfileForm>(initialForm);
   const [loadError, setLoadError] = useState("");
+  const [submitMessage, setSubmitMessage] = useState("");
   const { phone } = usePartnerSession();
 
   // Load what the partner entered at sign-up, using the phone they logged in with.
@@ -334,6 +337,78 @@ export default function ProfilePage() {
     <K extends keyof ProfileForm>(key: K) =>
     (value: ProfileForm[K]) =>
       setForm((prev) => ({ ...prev, [key]: value }));
+
+  // Sends the form and the documents to the signup API. It is saved as a draft.
+  const submitForm = async (files: Record<string, File | null>) => {
+    const toApiAddress = (a: AddressForm, isRegistered: boolean) => ({
+      is_registered: isRegistered,
+      is_branch: !isRegistered,
+      line1: a.line1,
+      line2: a.line2,
+      city: a.city,
+      state: a.state,
+      pincode: a.pincode,
+      country: a.country,
+    });
+    const owner = {
+      contact_type: "OWNER",
+      name: form.ownerName,
+      email: form.ownerEmail,
+      phone: form.ownerPhone,
+    };
+    const data = {
+      legal_business_name: form.legalBusinessName,
+      country: form.partnerCountry,
+      partner_types: form.partnerType ? [form.partnerType] : [],
+      pan_number: form.panNumber,
+      cin: form.cin,
+      gst_number: form.gstNumber,
+      contacts: form.contactSameAsOwner
+        ? [owner]
+        : [
+            owner,
+            {
+              contact_type: "CONTACT",
+              name: form.contactName,
+              email: form.contactEmail,
+              phone: form.contactPhone,
+            },
+          ],
+      addresses: [
+        toApiAddress(form.registered, true),
+        toApiAddress(
+          form.branchSameAsRegistered ? form.registered : form.branch,
+          false,
+        ),
+      ],
+      bank_detail: {
+        account_owner_name: form.accountOwnerName,
+        bank_name: form.bankName,
+        account_number: form.accountNumber,
+        ifsc_code: form.ifscCode,
+        account_type: form.accountType,
+      },
+    };
+    const body = new FormData();
+    body.append("data", JSON.stringify(data));
+    Object.entries(files).forEach(([type, file]) => {
+      if (file) body.append(type, file);
+    });
+    try {
+      const res = await fetch(`${API_URL}/api/partner-portal/signup`, {
+        method: "POST",
+        body,
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        const msg = json?.message;
+        throw new Error(Array.isArray(msg) ? msg.join(", ") : msg ?? "Could not submit");
+      }
+      setSubmitMessage("");
+    } catch (err) {
+      setSubmitMessage((err as Error).message);
+    }
+  };
 
   return (
     <div className="mx-auto w-full max-w-4xl">
@@ -425,7 +500,7 @@ export default function ProfilePage() {
               <TextField label="Owner name" required value={form.ownerName} onChange={set("ownerName")} />
               <div className="grid gap-4 sm:grid-cols-2">
                 <TextField label="Owner email" required type="email" value={form.ownerEmail} onChange={set("ownerEmail")} />
-                <TextField label="Owner phone" required value={form.ownerPhone} onChange={set("ownerPhone")} />
+                <TextField label="Owner phone" required disabled value={form.ownerPhone} onChange={set("ownerPhone")} />
               </div>
             </Section>
 
@@ -478,9 +553,8 @@ export default function ProfilePage() {
         ) : (
           <Documents
             onBack={() => setTab(1)}
-            onSubmit={() => {
-              // TODO: send the full partner form to the backend
-            }}
+            onSubmit={submitForm}
+            error={submitMessage}
           />
         )}
       </div>

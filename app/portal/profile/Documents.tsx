@@ -3,11 +3,12 @@
 import { useRef, useState } from "react";
 
 const DOCUMENTS = [
-  { key: "pan", label: "PAN Card", required: true },
-  { key: "agreement", label: "Signed Partner Agreement", required: false },
-  { key: "gst", label: "GST Certificate", required: false },
-  { key: "cin", label: "CIN Certificate", required: false },
-  { key: "other", label: "Other Document", required: false },
+  // The key is the backend DocumentType, which is also the file field name in the request.
+  { key: "PAN", label: "PAN Card", required: true },
+  { key: "AGREEMENT", label: "Signed Partner Agreement", required: false },
+  { key: "GST", label: "GST Certificate", required: false },
+  { key: "CIN", label: "CIN Certificate", required: false },
+  { key: "OTHER", label: "Other Document", required: false },
 ];
 
 function DocumentRow({
@@ -53,9 +54,11 @@ function DocumentRow({
 export default function Documents({
   onBack,
   onSubmit,
+  error: submitError,
 }: {
   onBack: () => void;
-  onSubmit: () => void;
+  onSubmit: (files: Record<string, File | null>) => void;
+  error?: string;
 }) {
   const [files, setFiles] = useState<Record<string, File | null>>({});
   const [error, setError] = useState(false);
@@ -67,7 +70,7 @@ export default function Documents({
         e.preventDefault();
         const missing = DOCUMENTS.some((d) => d.required && !files[d.key]);
         setError(missing);
-        if (!missing) onSubmit();
+        if (!missing) onSubmit(files);
       }}
     >
       <section>
@@ -86,6 +89,9 @@ export default function Documents({
             />
           ))}
         </div>
+        {submitError && (
+          <p className="mt-3 text-sm text-red-500">{submitError}</p>
+        )}
         {error && (
           <p className="mt-3 text-sm text-red-500">
             Please upload the required documents
