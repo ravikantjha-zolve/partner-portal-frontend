@@ -3,6 +3,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { usePartnerSession } from "../../components/PartnerSession";
 import { API_URL } from "../../config";
+import BusinessPotential from "./BusinessPotential";
+import Documents from "./Documents";
 import {
   ACCOUNT_TYPE_OPTIONS,
   COUNTRY_OPTIONS,
@@ -468,10 +470,18 @@ export default function ProfilePage() {
               </button>
             </div>
           </form>
+        ) : tab === 1 ? (
+          <BusinessPotential
+            onBack={() => setTab(0)}
+            onNext={() => setTab(2)}
+          />
         ) : (
-          <p className="py-10 text-center text-slate-400">
-            {TABS[tab].slice(3)} — coming soon
-          </p>
+          <Documents
+            onBack={() => setTab(1)}
+            onSubmit={() => {
+              // TODO: send the full partner form to the backend
+            }}
+          />
         )}
       </div>
     </div>
