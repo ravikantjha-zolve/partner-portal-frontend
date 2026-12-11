@@ -11,7 +11,7 @@ export const landingCss = `
   --font:Figtree,-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;
   --shadow-md:0 4px 6px rgba(0,0,0,.1); --shadow-lg:0 10px 40px rgba(0,0,0,.15);
 }
-.zpp *{box-sizing:border-box;margin:0}
+@layer base{.zpp *{box-sizing:border-box;margin:0}}
 html{scroll-behavior:smooth}
 .zpp{font-family:var(--font);color:var(--ink);background:var(--bg);line-height:1.5;-webkit-font-smoothing:antialiased;min-height:100%}
 .zpp a{color:inherit;text-decoration:none}

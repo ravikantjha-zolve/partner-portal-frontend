@@ -146,7 +146,7 @@ export default function SignupDialog({ open, onClose }: SignupDialogProps) {
           role="dialog"
           aria-modal="true"
           aria-labelledby="thanks-title"
-          className="relative w-full max-w-[832px] rounded-3xl bg-white p-8 text-center text-slate-900 shadow-xl"
+          className="relative flex w-full max-w-[440px] flex-col items-center rounded-3xl bg-white p-8 text-center text-slate-900 shadow-xl"
           onClick={(e) => e.stopPropagation()}
         >
           <button
@@ -157,20 +157,20 @@ export default function SignupDialog({ open, onClose }: SignupDialogProps) {
           >
             ×
           </button>
-          <div className="mx-auto mt-6 flex h-24 w-24 items-center justify-center rounded-full bg-[#FDF0EA] text-5xl text-[#FF6B35]">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#FDF0EA] text-3xl leading-none text-[#FF6B35]">
             ✓
           </div>
-          <h2 id="thanks-title" className="mt-8 text-3xl font-medium">
+          <h2 id="thanks-title" className="mt-5 text-2xl font-medium">
             Thank you!
           </h2>
-          <p className="mx-auto mt-4 max-w-[600px] text-lg text-slate-500">
+          <p className="mt-2 text-base text-slate-500">
             Our team will contact you shortly. Log in with {phone || "your number"}{" "}
             and an OTP to complete your profile.
           </p>
           <button
             type="button"
             onClick={onClose}
-            className="mt-8 w-full rounded-xl bg-[#DB6535] py-3.5 font-semibold text-white hover:opacity-90"
+            className="mt-6 w-full rounded-xl bg-[#DB6535] py-3 font-semibold text-white hover:opacity-90"
           >
             Close
           </button>
