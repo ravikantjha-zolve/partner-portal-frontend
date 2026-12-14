@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type SyntheticEvent } from "react";
+import { useEffect, useState, type SyntheticEvent } from "react";
 import LoginDialog from "./LoginDialog";
 import SignupDialog from "./SignupDialog";
 
@@ -8,6 +8,13 @@ import SignupDialog from "./SignupDialog";
 export const PartnerLanding = () => {
     const [loginOpen, setLoginOpen] = useState(false);
     const [signupOpen, setSignupOpen] = useState(false);
+
+    // Logged-out redirects land here with ?login=1
+    useEffect(() => {
+        // Must run after hydration (reads window), so setState in the effect is intentional.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        if (new URLSearchParams(window.location.search).has("login")) setLoginOpen(true);
+    }, []);
 
     const openLogin = (event: SyntheticEvent) => { event.preventDefault(); setLoginOpen(true); };
     const openSignup = (event: SyntheticEvent) => { event.preventDefault(); setSignupOpen(true); };

@@ -1,11 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { usePartnerSession } from "./PartnerSession";
-
-// Dev-only dummy OTP
-const DUMMY_OTP = "1234";
+import { API_URL } from "../config";
+import { errorMessage, setToken } from "../auth";
 
 type LoginDialogProps = {
   open: boolean;
@@ -13,31 +11,26 @@ type LoginDialogProps = {
   onSignup: () => void;
 };
 
+const inputClass =
+  "mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none placeholder:text-slate-400 focus:border-[#FF6B35]";
+
 export default function LoginDialog({
   open,
   onClose,
   onSignup,
 }: LoginDialogProps) {
   const router = useRouter();
-  const { setPhone: setSessionPhone } = usePartnerSession();
   const [phone, setPhone] = useState("");
-  const [phoneError, setPhoneError] = useState(false);
-  const [otpSent, setOtpSent] = useState(false);
-  const [otp, setOtp] = useState("");
-  const [otpError, setOtpError] = useState(false);
-  const [verified, setVerified] = useState(false);
-  const [notVerified, setNotVerified] = useState(false);
+  const [pin, setPin] = useState("");
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   // Reset everything whenever the dialog closes
   useEffect(() => {
     if (open) return;
     setPhone("");
-    setPhoneError(false);
-    setOtpSent(false);
-    setOtp("");
-    setOtpError(false);
-    setVerified(false);
-    setNotVerified(false);
+    setPin("");
+    setError("");
   }, [open]);
 
   useEffect(() => {
@@ -51,22 +44,29 @@ export default function LoginDialog({
 
   if (!open) return null;
 
-  const sendOtp = () => {
-    if (!phone.trim()) {
-      setPhoneError(true);
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!phone.trim() || !/^\d{4}$/.test(pin)) {
+      setError("Enter your mobile number and 4-digit PIN");
       return;
     }
-    setPhoneError(false);
-    setOtpSent(true);
-  };
-
-  const verifyOtp = () => {
-    if (otp === DUMMY_OTP) {
-      setOtpError(false);
-      setVerified(true);
-      setNotVerified(false);
-    } else {
-      setOtpError(true);
+    setSubmitting(true);
+    setError("");
+    try {
+      const res = await fetch(`${API_URL}/api/partner-portal/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: phone.trim(), pin }),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(errorMessage(body, "Login failed. Please try again."));
+      setToken(body.data.token);
+      onClose();
+      router.push("/portal/profile");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Login failed.");
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -95,105 +95,46 @@ export default function LoginDialog({
           Partner login
         </h2>
         <p className="mt-2 text-slate-500">
-          Log in with your registered mobile number.
+          Log in with your mobile number and PIN.
         </p>
 
-        <form
-          className="mt-6"
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!verified) {
-              setNotVerified(true);
-              return;
-            }
-            setSessionPhone(phone.trim());
-            onClose();
-            router.push("/portal/profile");
-          }}
-        >
+        <form className="mt-6" noValidate onSubmit={handleSubmit}>
           <label htmlFor="phone" className="block text-sm font-semibold">
             Phone
           </label>
-          <div className="mt-2 flex gap-3">
-            <input
-              id="phone"
-              type="tel"
-              inputMode="numeric"
-              maxLength={10}
-              value={phone}
-              onChange={(e) => {
-                setPhone(e.target.value);
-                setPhoneError(false);
-              }}
-              readOnly={verified}
-              placeholder="10-digit mobile number"
-              className="min-w-0 flex-1 rounded-xl border border-slate-200 px-4 py-3 outline-none placeholder:text-slate-400 focus:border-[#FF6B35]"
-            />
-            <button
-              type="button"
-              onClick={sendOtp}
-              disabled={verified}
-              className="rounded-xl border border-slate-200 px-5 py-3 font-semibold hover:bg-slate-50 disabled:opacity-50"
-            >
-              {otpSent ? "Resend OTP" : "Send OTP"}
-            </button>
-          </div>
-          {phoneError && (
-            <p className="mt-1 text-sm text-red-500">This field is required</p>
-          )}
-          <p className="mt-3 text-sm text-slate-400">
-            We&apos;ll send a one-time code to your number.
-          </p>
+          <input
+            id="phone"
+            type="tel"
+            inputMode="numeric"
+            maxLength={10}
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="10-digit mobile number"
+            className={inputClass}
+          />
 
-          {otpSent && (
-            <div className="mt-4">
-              <label htmlFor="otp" className="block text-sm font-semibold">
-                Enter OTP
-              </label>
-              <div className="mt-2 flex gap-3">
-                <input
-                  id="otp"
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={4}
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value)}
-                  disabled={verified}
-                  placeholder="Enter OTP"
-                  className="min-w-0 flex-1 rounded-xl border border-slate-200 px-4 py-3 outline-none placeholder:text-slate-400 focus:border-[#FF6B35]"
-                />
-                <button
-                  type="button"
-                  onClick={verifyOtp}
-                  disabled={verified}
-                  className="rounded-xl border border-slate-200 px-5 py-3 font-semibold hover:bg-slate-50 disabled:opacity-50"
-                >
-                  Verify
-                </button>
-              </div>
-              {verified && (
-                <p className="mt-2 text-sm font-semibold text-green-600">
-                  ✓ Verified
-                </p>
-              )}
-              {otpError && !verified && (
-                <p className="mt-2 text-sm text-red-500">Incorrect OTP</p>
-              )}
-            </div>
-          )}
+          <label htmlFor="pin" className="mt-4 block text-sm font-semibold">
+            PIN
+          </label>
+          <input
+            id="pin"
+            type="password"
+            inputMode="numeric"
+            maxLength={4}
+            value={pin}
+            onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+            placeholder="4-digit PIN"
+            className={inputClass}
+          />
 
-          {notVerified && !verified && (
-            <p className="mt-4 text-sm text-red-500">
-              Please verify your phone number with the OTP
-            </p>
-          )}
+          {error && <p className="mt-4 text-sm text-red-500">{error}</p>}
 
           <button
             type="submit"
-            className="mt-6 w-full rounded-xl bg-[#FF6B35] py-3.5 font-semibold text-white hover:opacity-90"
+            disabled={submitting}
+            className="mt-6 w-full rounded-xl bg-[#FF6B35] py-3.5 font-semibold text-white hover:opacity-90 disabled:opacity-50"
           >
-            Login
+            {submitting ? "Logging in..." : "Login"}
           </button>
         </form>
 

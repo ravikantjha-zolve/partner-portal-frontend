@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { usePartnerSession } from "../../components/PartnerSession";
-import { API_URL } from "../../config";
+import { authFetch, errorMessage } from "../../auth";
 import BusinessPotential from "./BusinessPotential";
 import Documents from "./Documents";
 import {
@@ -310,16 +309,14 @@ export default function ProfilePage() {
   const [form, setForm] = useState<ProfileForm>(initialForm);
   const [loadError, setLoadError] = useState("");
   const [submitMessage, setSubmitMessage] = useState("");
-  const { phone } = usePartnerSession();
 
-  // Load what the partner entered at sign-up, using the phone they logged in with.
+  // Load what the partner entered at sign-up, using the login token.
   useEffect(() => {
-    if (!phone) return;
     let cancelled = false;
-    fetch(`${API_URL}/api/partner-portal/me?phone=${encodeURIComponent(phone)}`)
+    authFetch("/api/partner-portal/me")
       .then(async (res) => {
         const body = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(body?.message ?? "Could not load your details");
+        if (!res.ok) throw new Error(errorMessage(body, "Could not load your details"));
         if (!cancelled) {
           setForm(toForm(body.data));
           setLoadError("");
@@ -331,7 +328,7 @@ export default function ProfilePage() {
     return () => {
       cancelled = true;
     };
-  }, [phone]);
+  }, []);
 
   const set =
     <K extends keyof ProfileForm>(key: K) =>
@@ -395,7 +392,7 @@ export default function ProfilePage() {
       if (file) body.append(type, file);
     });
     try {
-      const res = await fetch(`${API_URL}/api/partner-portal/signup`, {
+      const res = await authFetch("/api/partner-portal/signup", {
         method: "POST",
         body,
       });

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { usePartnerSession } from "../components/PartnerSession";
+import { clearToken } from "../auth";
 import type { ReactNode } from "react";
 
 const iconProps = {
@@ -65,7 +65,6 @@ const NAV_ITEMS: { label: string; href: string; icon: ReactNode }[] = [
 export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { setPhone } = usePartnerSession();
 
   return (
     <aside className="flex h-screen w-[270px] shrink-0 flex-col border-r border-slate-200 bg-white px-4 py-8">
@@ -100,7 +99,7 @@ export default function Sidebar() {
       <button
         type="button"
         onClick={() => {
-          setPhone("");
+          clearToken();
           router.push("/");
         }}
         className="mt-auto flex items-center gap-3 rounded-xl px-4 py-3 text-[15px] font-semibold text-slate-600 transition-colors hover:bg-slate-100"

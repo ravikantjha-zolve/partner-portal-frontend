@@ -2,10 +2,13 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { API_URL } from "../config";
+import { errorMessage } from "../auth";
 
 const REQUIRED_FIELDS = [
   "fullName",
   "phone",
+  "pin",
+  "confirmPin",
   "designation",
   "email",
   "companyName",
@@ -16,9 +19,6 @@ function FieldError({ show }: { show?: boolean }) {
   if (!show) return null;
   return <p className="mt-1 text-sm text-red-500">This field is required</p>;
 }
-
-// Dev-only dummy OTP
-const DUMMY_OTP = "1234";
 
 type SignupDialogProps = {
   open: boolean;
@@ -41,27 +41,18 @@ const SOURCES = [
 
 export default function SignupDialog({ open, onClose }: SignupDialogProps) {
   const [phone, setPhone] = useState("");
-  const [otpSent, setOtpSent] = useState(false);
-  const [otp, setOtp] = useState("");
-  const [otpError, setOtpError] = useState(false);
-  const [verified, setVerified] = useState(false);
   const [done, setDone] = useState(false);
+  const [errors, setErrors] = useState<Record<string, boolean>>({});
+  const [pinError, setPinError] = useState("");
 
   // Reset everything whenever the dialog closes
   useEffect(() => {
     if (open) return;
     setPhone("");
-    setOtpSent(false);
-    setOtp("");
-    setOtpError(false);
-    setVerified(false);
     setDone(false);
     setErrors({});
-    setNotVerified(false);
+    setPinError("");
   }, [open]);
-
-  const [errors, setErrors] = useState<Record<string, boolean>>({});
-  const [notVerified, setNotVerified] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -74,10 +65,14 @@ export default function SignupDialog({ open, onClose }: SignupDialogProps) {
       if (!String(data.get(field) ?? "").trim()) missing[field] = true;
     }
     setErrors(missing);
-    setNotVerified(!verified);
-    if (Object.keys(missing).length > 0 || !verified) return;
-
     const value = (name: string) => String(data.get(name) ?? "").trim();
+    const pin = value("pin");
+    let pinMsg = "";
+    if (!missing.pin && !/^\d{4}$/.test(pin)) pinMsg = "PIN must be exactly 4 digits";
+    else if (!missing.confirmPin && pin !== value("confirmPin")) pinMsg = "PINs do not match";
+    setPinError(pinMsg);
+    if (Object.keys(missing).length > 0 || pinMsg) return;
+
     setSubmitting(true);
     setSubmitError("");
     try {
@@ -85,7 +80,8 @@ export default function SignupDialog({ open, onClose }: SignupDialogProps) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          phone,
+          phone: phone.trim(),
+          pin,
           full_name: value("fullName"),
           designation: value("designation"),
           email: value("email"),
@@ -95,12 +91,9 @@ export default function SignupDialog({ open, onClose }: SignupDialogProps) {
           source: value("source") || undefined,
         }),
       });
+      const body = await res.json().catch(() => null);
       if (!res.ok) {
-        const body = await res.json().catch(() => null);
-        const message = Array.isArray(body?.message)
-          ? body.message.join(", ")
-          : body?.message;
-        throw new Error(message || "Something went wrong. Please try again.");
+        throw new Error(errorMessage(body, "Something went wrong. Please try again."));
       }
       setDone(true);
     } catch (err) {
@@ -114,15 +107,6 @@ export default function SignupDialog({ open, onClose }: SignupDialogProps) {
   const handleChange = (e: FormEvent<HTMLFormElement>) => {
     const name = (e.target as HTMLInputElement).name;
     if (name && errors[name]) setErrors((prev) => ({ ...prev, [name]: false }));
-  };
-
-  const verifyOtp = () => {
-    if (otp === DUMMY_OTP) {
-      setOtpError(false);
-      setVerified(true);
-    } else {
-      setOtpError(true);
-    }
   };
 
   useEffect(() => {
@@ -165,7 +149,7 @@ export default function SignupDialog({ open, onClose }: SignupDialogProps) {
           </h2>
           <p className="mt-2 text-base text-slate-500">
             Our team will contact you shortly. Log in with {phone || "your number"}{" "}
-            and an OTP to complete your profile.
+            and your PIN to complete your profile.
           </p>
           <button
             type="button"
@@ -231,73 +215,53 @@ export default function SignupDialog({ open, onClose }: SignupDialogProps) {
             <label htmlFor="su-phone" className={labelClass}>
               Phone
             </label>
-            <div className="mt-2 flex gap-3">
-              <input
-                id="su-phone"
-                name="phone"
-                type="tel"
-                inputMode="numeric"
-                maxLength={10}
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                readOnly={verified}
-                placeholder="10-digit mobile number"
-                className="min-w-0 flex-1 rounded-xl border border-slate-200 px-4 py-3 outline-none placeholder:text-slate-400 focus:border-[#FF6B35]"
-              />
-              <button
-                type="button"
-                onClick={() => setOtpSent(true)}
-                disabled={verified}
-                className="rounded-xl border border-slate-200 px-5 py-3 font-semibold hover:bg-slate-50 disabled:opacity-50"
-              >
-                {otpSent ? "Resend OTP" : "Send OTP"}
-              </button>
-            </div>
+            <input
+              id="su-phone"
+              name="phone"
+              type="tel"
+              inputMode="numeric"
+              maxLength={10}
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="10-digit mobile number"
+              className={inputClass}
+            />
             <FieldError show={errors.phone} />
-            {notVerified && !errors.phone && !verified && (
-              <p className="mt-1 text-sm text-red-500">
-                Please verify your phone number with the OTP
-              </p>
-            )}
-            <p className="mt-3 text-sm text-slate-400">
-              We&apos;ll send a one-time code to verify your number.
-            </p>
+          </div>
 
-            {otpSent && (
-              <div className="mt-4">
-                <label htmlFor="su-otp" className={labelClass}>
-                  Enter OTP
-                </label>
-                <div className="mt-2 flex gap-3">
-                  <input
-                    id="su-otp"
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={4}
-                    value={otp}
-                    onChange={(e) => setOtp(e.target.value)}
-                    disabled={verified}
-                    placeholder="Enter OTP"
-                    className="min-w-0 flex-1 rounded-xl border border-slate-200 px-4 py-3 outline-none placeholder:text-slate-400 focus:border-[#FF6B35]"
-                  />
-                  <button
-                    type="button"
-                    onClick={verifyOtp}
-                    disabled={verified}
-                    className="rounded-xl border border-slate-200 px-5 py-3 font-semibold hover:bg-slate-50 disabled:opacity-50"
-                  >
-                    Verify
-                  </button>
-                </div>
-                {verified && (
-                  <p className="mt-2 text-sm font-semibold text-green-600">
-                    ✓ Verified
-                  </p>
-                )}
-                {otpError && !verified && (
-                  <p className="mt-2 text-sm text-red-500">Incorrect OTP</p>
-                )}
-              </div>
+          <div className="mt-5 grid gap-5 sm:grid-cols-2">
+            <div>
+              <label htmlFor="su-pin" className={labelClass}>
+                Create PIN
+              </label>
+              <input
+                id="su-pin"
+                name="pin"
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                placeholder="4-digit PIN"
+                className={inputClass}
+              />
+              <FieldError show={errors.pin} />
+            </div>
+            <div>
+              <label htmlFor="su-confirm-pin" className={labelClass}>
+                Confirm PIN
+              </label>
+              <input
+                id="su-confirm-pin"
+                name="confirmPin"
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                placeholder="Re-enter PIN"
+                className={inputClass}
+              />
+              <FieldError show={errors.confirmPin} />
+            </div>
+            {pinError && (
+              <p className="text-sm text-red-500 sm:col-span-2">{pinError}</p>
             )}
           </div>
 
