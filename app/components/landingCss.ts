@@ -14,6 +14,7 @@ export const landingCss = `
 @layer base{.zpp *{box-sizing:border-box;margin:0}}
 html{scroll-behavior:smooth}
 .zpp{font-family:var(--font);color:var(--ink);background:var(--bg);line-height:1.5;-webkit-font-smoothing:antialiased;min-height:100%}
+.zpp h1,.zpp h2,.zpp h3,.zpp h4{font-weight:700}
 .zpp a{color:inherit;text-decoration:none}
 .zpp .wrap{max-width:1200px;margin:0 auto;padding:0 24px}
 .zpp .btn{display:inline-flex;align-items:center;gap:8px;font:600 14px var(--font);padding:11px 22px;border-radius:8px;border:1px solid transparent;cursor:pointer;transition:.15s}
